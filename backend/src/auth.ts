@@ -63,6 +63,29 @@ function text(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
 }
 
+export const MAX_NAME_LENGTH = 50;
+const MAX_EMAIL_LENGTH = 254;
+// Letters from any language, plus spaces, apostrophes, hyphens and periods ("Mary-Jane", "O'Brien", "Jr.").
+// This also keeps markup such as <img …> out of names.
+const NAME_PATTERN = /^\p{L}[\p{L}\p{M} '.-]*$/u;
+// Digits with the usual separators: (408) 555-0100, 408.555.0100, +1 408 555 0100.
+const PHONE_CHARACTERS = /^[0-9()+.\- ]+$/;
+
+function nameProblem(label: string, name: string) {
+  if (name.length > MAX_NAME_LENGTH) return `${label} can be at most ${MAX_NAME_LENGTH} characters.`;
+  if (!NAME_PATTERN.test(name)) {
+    return `${label} can only use letters, spaces, apostrophes, hyphens, and periods.`;
+  }
+  return null;
+}
+
+// A US phone number: 10 digits, or 11 starting with the country code 1.
+export function phoneProblem(phone: string) {
+  const digits = phone.replace(/\D/g, "");
+  const valid = PHONE_CHARACTERS.test(phone) && (digits.length === 10 || (digits.length === 11 && digits.startsWith("1")));
+  return valid ? null : "Please enter a valid 10-digit phone number, like (408) 555-0100.";
+}
+
 function passwordProblem(password: unknown) {
   if (typeof password !== "string" || password.length < MIN_PASSWORD_LENGTH) {
     return `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
@@ -127,10 +150,12 @@ export function createAuthRouter({ store, secureCookies, orderStore }: AuthOptio
     if (!firstName || !lastName || !phone || !email || !securityAnswer) {
       return res.status(400).json({ error: "Please fill in every field." });
     }
+    const detailsProblem = nameProblem("First name", firstName) ?? nameProblem("Last name", lastName) ?? phoneProblem(phone);
+    if (detailsProblem) return res.status(400).json({ error: detailsProblem });
     if (!SECURITY_QUESTIONS.includes(securityQuestion)) {
       return res.status(400).json({ error: "Please choose a security question." });
     }
-    if (!EMAIL_PATTERN.test(email)) {
+    if (email.length > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.test(email)) {
       return res.status(400).json({ error: "Please enter a valid email address." });
     }
     const problem = passwordProblem(password);

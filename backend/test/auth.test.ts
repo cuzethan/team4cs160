@@ -77,6 +77,37 @@ describe("auth API", () => {
     expect(duplicate.status).toBe(409);
   });
 
+  it("rejects phone numbers that are not 10-digit numbers", async () => {
+    for (const phone of ["abcdefghij", "abc", "555-0100", "408-555-01000", "1-800-FLOWERS"]) {
+      const res = await request(app).post("/api/auth/register").send({ ...customer, email: `p${phone.length}@ofs.com`, phone });
+      expect(res.status, phone).toBe(400);
+      expect(res.body.error).toMatch(/valid 10-digit phone number/);
+    }
+    for (const [i, phone] of ["408-555-0100", "(408) 555-0100", "408.555.0100", "4085550100", "+1 408 555 0100"].entries()) {
+      const res = await request(app).post("/api/auth/register").send({ ...customer, email: `ok${i}@ofs.com`, phone });
+      expect(res.status, phone).toBe(201);
+    }
+  });
+
+  it("limits name length and keeps markup out of names", async () => {
+    const long = await request(app).post("/api/auth/register").send({ ...customer, firstName: "A".repeat(51) });
+    expect(long.status).toBe(400);
+    expect(long.body.error).toBe("First name can be at most 50 characters.");
+
+    const html = await request(app).post("/api/auth/register").send({ ...customer, firstName: "<img src=x onerror=alert(1)>" });
+    expect(html.status).toBe(400);
+    expect(html.body.error).toMatch(/First name can only use letters/);
+
+    const digits = await request(app).post("/api/auth/register").send({ ...customer, lastName: "Nguyen2" });
+    expect(digits.status).toBe(400);
+    expect(digits.body.error).toMatch(/Last name can only use letters/);
+
+    const fine = await request(app).post("/api/auth/register").send({ ...customer, firstName: "Mary-Jane", lastName: "O'Brien Jr.", email: "mj@ofs.com" });
+    expect(fine.status).toBe(201);
+    const accented = await request(app).post("/api/auth/register").send({ ...customer, firstName: "Zoë", lastName: "Nguyễn", email: "zoe@ofs.com" });
+    expect(accented.status).toBe(201);
+  });
+
   it("logs in with the right password (any email case) and rejects the wrong one", async () => {
     await request(app).post("/api/auth/register").send(customer);
 
