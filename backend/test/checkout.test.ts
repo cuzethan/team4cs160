@@ -8,9 +8,9 @@ import { createMemoryCartStore, createMemoryOrderStore, createMemoryProductStore
 const APPLES = "00000000-0000-4000-8000-000000000001";
 const address = { street: "1 Washington Sq", city: "San Jose", state: "CA", zipCode: "95192" };
 
-function setup(overrides: Partial<AppOptions> = {}) {
+function setup(overrides: Partial<AppOptions> = {}, applePrice = 1.49) {
   const cart = createMemoryCartStore([
-    { productId: APPLES, name: "Gala Apples", category: "Fruits", unit: "lb", price: 1.49, unitCost: 0.8, weightLbs: 1, quantityInStock: 5, active: true },
+    { productId: APPLES, name: "Gala Apples", category: "Fruits", unit: "lb", price: applePrice, unitCost: 0.8, weightLbs: 1, quantityInStock: 5, active: true },
   ]);
   const payments: PaymentIntentCreator = {
     create: async () => ({ clientSecret: "secret", customerSessionClientSecret: "session" }),
@@ -192,6 +192,23 @@ describe("checking a delivery address", () => {
 });
 
 describe("paying at checkout", () => {
+  it("explains the minimum order amount before creating a payment intent", async () => {
+    const create = vi.fn(async () => ({ clientSecret: "secret" }));
+    const payments: PaymentIntentCreator = {
+      create,
+      retrieveSucceeded: async () => null,
+      retrieveFailure: async () => null,
+    };
+    const { agent } = await shopper(setup({ payments }, 0.49));
+    await agent.post("/api/cart/items").send({ productId: APPLES, quantity: 1 });
+
+    const response = await agent.post("/api/orders/payment-intent");
+
+    expect(response.status).toBe(409);
+    expect(response.body.error).toBe("Minimum order is $0.50.");
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it("passes along the saved-card session", async () => {
     const { agent } = await shopper(setup());
     await agent.post("/api/cart/items").send({ productId: APPLES, quantity: 1 });

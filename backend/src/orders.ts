@@ -19,6 +19,8 @@ export type OrderOptions = {
 };
 
 const ZIP_PATTERN = /^\d{5}(-\d{4})?$/;
+const MIN_ORDER_CENTS = 50;
+const MIN_ORDER_ERROR = "Minimum order is $0.50.";
 type DeliveryAddress = { street: string; city: string; state: string; zipCode: string };
 
 function text(value: unknown) {
@@ -126,6 +128,9 @@ export function createOrderRouter({ store, orderStore, deliveryStore, settingsSt
 
     try {
       const quote = await orderStore.quoteOrder(user.userId);
+      if (Math.round(quote.grandTotal * 100) < MIN_ORDER_CENTS) {
+        return res.status(409).json({ error: MIN_ORDER_ERROR });
+      }
       const { clientSecret, customerSessionClientSecret } = await payments.create({
         amountCents: Math.round(quote.grandTotal * 100),
         userId: user.userId,
@@ -191,6 +196,9 @@ export function createOrderRouter({ store, orderStore, deliveryStore, settingsSt
     try {
       const quote = await orderStore.quoteOrder(user.userId);
       if (!paymentIntentId) {
+        if (Math.round(quote.grandTotal * 100) < MIN_ORDER_CENTS) {
+          return res.status(409).json({ error: MIN_ORDER_ERROR });
+        }
         return res.status(400).json({ error: "Please pay with a card before placing your order." });
       }
 
@@ -216,6 +224,10 @@ export function createOrderRouter({ store, orderStore, deliveryStore, settingsSt
             : `${reason} Your card was charged; please contact us for a refund instead of paying again.`,
         });
       };
+
+      if (Math.round(quote.grandTotal * 100) < MIN_ORDER_CENTS) {
+        return refundWith(409, MIN_ORDER_ERROR);
+      }
 
       if (payment.amountCents !== Math.round(quote.grandTotal * 100)) {
         return refundWith(409, "Your cart total changed. Refresh checkout and pay again.");
