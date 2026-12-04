@@ -74,8 +74,14 @@ export function OrderTrackingPage() {
                 <p className="mt-2 text-lg font-extrabold capitalize text-ink">{(tracking.deliveryStatus ?? tracking.orderStatus).replaceAll("_", " ")}</p>
               </div>
               <div className="rounded-2xl border border-border bg-white p-5">
-                <p className="text-xs font-bold uppercase tracking-wide text-muted">Estimated arrival</p>
-                <p className="mt-2 text-lg font-extrabold text-ink">{tracking.eta ? new Date(tracking.eta).toLocaleString() : "Updating…"}</p>
+                <p className="text-xs font-bold uppercase tracking-wide text-muted">
+                  {tracking.deliveryStatus === "delivered" ? "Arrived at" : "Estimated arrival"}
+                </p>
+                <p className="mt-2 text-lg font-extrabold text-ink">
+                  {tracking.deliveryStatus === "delivered"
+                    ? tracking.arrivedAt ? new Date(tracking.arrivedAt).toLocaleString() : "Time unavailable"
+                    : tracking.eta ? new Date(tracking.eta).toLocaleString() : "Updating…"}
+                </p>
               </div>
               <div className="rounded-2xl border border-border bg-white p-5">
                 <p className="text-xs font-bold uppercase tracking-wide text-muted">Robot</p>

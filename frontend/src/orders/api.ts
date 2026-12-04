@@ -20,6 +20,7 @@ export type CustomerTracking = {
   };
   deliveryStatus: string | null;
   eta: string | null;
+  arrivedAt: string | null;
   stopNumber: number | null;
   runId: string | null;
   routeGeometry: [number, number][] | null;

@@ -555,6 +555,7 @@ export type DeliveryTracking = {
   deliveryAddress: { street: string; city: string; state: string; zipCode: string; deliveryInstructions: string | null };
   deliveryStatus: string | null;
   eta: Date | null;
+  arrivedAt: Date | null;
   stopNumber: number | null;
   runId: string | null;
   routeGeometry: [number, number][] | null;
@@ -1619,13 +1620,16 @@ export function createPgDeliveryStore(pool: pg.Pool): DeliveryStore {
                   'zipCode', a.zip_code, 'deliveryInstructions', a.delivery_instructions
                 ) AS "deliveryAddress",
                 d.delivery_status AS "deliveryStatus", d.estimated_delivery_time AS eta,
+                d.arrived_at AS "arrivedAt",
                 d.stop_number AS "stopNumber", dr.run_id AS "runId", dr.route_geometry AS "routeGeometry",
                 dr.route_source AS "routeSource", r.robot_name AS "robotName", r.robot_status AS "robotStatus",
                 r.current_latitude::float8 AS "robotLatitude", r.current_longitude::float8 AS "robotLongitude"
          FROM Orders o
          JOIN Address a ON a.address_id = o.address_id
          LEFT JOIN LATERAL (
-           SELECT order_id, delivery_status, estimated_delivery_time, stop_number, run_id
+              SELECT order_id, delivery_status, estimated_delivery_time,
+                COALESCE(arrival_time, actual_delivery_time) AS arrived_at,
+                stop_number, run_id
            FROM Delivery WHERE order_id = o.order_id
            ORDER BY created_at DESC, delivery_id DESC LIMIT 1
          ) d ON true
