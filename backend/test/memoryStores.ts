@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  DuplicateProductNameError,
   EmailTakenError,
   type AuthStore,
   type CartLine,
@@ -249,6 +250,14 @@ export function createMemoryOrderStore({ cartStore, products, carts }: ReturnTyp
 // Categories are keyed "cat-<name>". Stock changes and price changes are kept in
 // `transactions` and `priceHistory` so tests can check what was logged.
 export function createMemoryProductStore({ products }: ReturnType<typeof createMemoryCartStore>) {
+  const sameName = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
+  function assertNameFree(name: string, exceptProductId: string | null) {
+    for (const product of products.values()) {
+      if (product.productId !== exceptProductId && sameName(product.name) === sameName(name)) {
+        throw new DuplicateProductNameError(name);
+      }
+    }
+  }
   const descriptions = new Map<string, string>();
   const categories = new Map<string, string>(
     [...products.values()].map((product) => [`cat-${product.category}`, product.category]),
@@ -289,6 +298,7 @@ export function createMemoryProductStore({ products }: ReturnType<typeof createM
       return [...categories].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
     },
     async createProduct(userId, input) {
+      assertNameFree(input.name, null);
       const productId = randomUUID();
       products.set(productId, {
         productId,
@@ -317,6 +327,7 @@ export function createMemoryProductStore({ products }: ReturnType<typeof createM
     async updateProduct(userId, productId, changes) {
       const product = products.get(productId);
       if (!product) return null;
+      if (changes.name !== undefined) assertNameFree(changes.name, productId);
       if (changes.price !== undefined && changes.price !== product.price) {
         priceHistory.push({
           id: randomUUID(), productId, changedBy: userId, oldPrice: product.price,

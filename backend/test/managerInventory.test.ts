@@ -173,6 +173,31 @@ describe("manager product management API", () => {
     expect((await manager.post("/api/manager/inventory").send(noCategory)).status).toBe(400);
   });
 
+  it("refuses a second product with the same name, ignoring case and spaces", async () => {
+    const { manager } = await setup();
+    expect((await manager.post("/api/manager/inventory").send(newProduct)).status).toBe(201);
+    const count = (await manager.get("/api/manager/inventory")).body.products.length;
+
+    for (const name of ["Red Lentils", "  red   LENTILS ", "Gala Apples"]) {
+      const res = await manager.post("/api/manager/inventory").send({ ...newProduct, name });
+      expect(res.status, name).toBe(409);
+      expect(res.body.error).toMatch(/already exists/);
+    }
+    expect((await manager.get("/api/manager/inventory")).body.products).toHaveLength(count);
+  });
+
+  it("refuses renaming a product to another product's name, but allows keeping its own", async () => {
+    const { manager } = await setup();
+    const rename = await manager.patch(`/api/manager/inventory/${APPLES}`).send({ name: "red lentils" });
+    expect(rename.status).toBe(200);
+    expect((await manager.post("/api/manager/inventory").send(newProduct)).status).toBe(409);
+
+    const clash = await manager.patch(`/api/manager/inventory/${APPLES}`).send({ name: "Jasmine Rice" });
+    expect(clash.status).toBe(409);
+    expect(clash.body.error).toBe('A product named "Jasmine Rice" already exists. Choose a different name.');
+    expect((await manager.patch(`/api/manager/inventory/${APPLES}`).send({ name: "Red Lentils" })).status).toBe(200);
+  });
+
   it("edits a product and records price changes", async () => {
     const { manager, managerUser, products } = await setup();
     const res = await manager.patch(`/api/manager/inventory/${APPLES}`).send({ price: 1.79, weightLbs: 1.5, categoryId: "cat-Grains" });

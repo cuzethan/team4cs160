@@ -1,6 +1,6 @@
 import express from "express";
 import { findCurrentUser, handle } from "./auth.js";
-import type { AuthStore, ProductChanges, ProductStore } from "./store.js";
+import { DuplicateProductNameError, type AuthStore, type ProductChanges, type ProductStore } from "./store.js";
 
 export type ManagerInventoryOptions = {
   store: AuthStore;
@@ -8,6 +8,15 @@ export type ManagerInventoryOptions = {
 };
 
 const MAX_STOCK = 2147483647;
+
+// Answers 409 for a name another product already uses; any other error is rethrown.
+function rejectDuplicateName(res: express.Response) {
+  return (error: unknown): undefined => {
+    if (!(error instanceof DuplicateProductNameError)) throw error;
+    res.status(409).json({ error: error.message });
+    return undefined;
+  };
+}
 
 // Checks the product fields present in `body`. With `requireAll`, every field must be
 // present (creating a product); otherwise only the fields sent are checked (editing).
@@ -142,8 +151,8 @@ export function createManagerInventoryRouter({ store, productStore }: ManagerInv
       unit: changes.unit!,
       categoryId: changes.categoryId!,
       quantityInStock: quantity,
-    });
-    res.status(201).json({ product });
+    }).catch(rejectDuplicateName(res));
+    if (product) res.status(201).json({ product });
   }));
 
   router.patch("/:productId", handle(async (req, res) => {
@@ -157,7 +166,9 @@ export function createManagerInventoryRouter({ store, productStore }: ManagerInv
       return res.status(400).json({ error: "Nothing to update." });
     }
 
-    const product = await productStore.updateProduct(user.userId, req.params.productId, parsed.changes);
+    const product = await productStore.updateProduct(user.userId, req.params.productId, parsed.changes)
+      .catch(rejectDuplicateName(res));
+    if (product === undefined) return;
     if (!product) return res.status(404).json({ error: "Product not found." });
     res.json({ product });
   }));

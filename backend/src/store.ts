@@ -178,6 +178,26 @@ export type CustomerRecord = {
   createdAt: Date;
 };
 
+// Two products with the same name can't be told apart in the store or the reports.
+export class DuplicateProductNameError extends Error {
+  constructor(name: string) {
+    super(`A product named "${name}" already exists. Choose a different name.`);
+  }
+}
+
+// Same name ignoring case and extra spaces, so "Blueberries" and " blueberries " clash.
+async function ensureProductNameFree(client: pg.PoolClient, name: string, exceptProductId: string | null) {
+  // Serializes name checks so two managers adding the same name at once can't both succeed.
+  await client.query("SELECT pg_advisory_xact_lock(hashtext('product-name'))");
+  const { rowCount } = await client.query(
+    `SELECT 1 FROM Product
+     WHERE lower(regexp_replace(btrim(product_name), '\\s+', ' ', 'g')) = lower(regexp_replace(btrim($1), '\\s+', ' ', 'g'))
+       AND ($2::uuid IS NULL OR product_id <> $2::uuid)`,
+    [name, exceptProductId],
+  );
+  if (rowCount) throw new DuplicateProductNameError(name);
+}
+
 export class EmailTakenError extends Error {
   constructor() {
     super("An account with this email already exists.");
@@ -747,6 +767,7 @@ export function createPgProductStore(pool: pg.Pool): ProductStore {
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
+        await ensureProductNameFree(client, product.name, null);
         const { rows: [{ productId }] } = await client.query<{ productId: string }>(
           `INSERT INTO Product (product_name, description, price, weight, unit, category_id, quantity_in_stock, unit_cost)
            VALUES ($1, NULLIF($2, ''), $3, $4, $5, $6, $7, $8)
@@ -794,6 +815,7 @@ export function createPgProductStore(pool: pg.Pool): ProductStore {
         }
 
         const next = { ...current, ...changes };
+        if (changes.name !== undefined) await ensureProductNameFree(client, changes.name, productId);
         await client.query(
           `UPDATE Product
            SET product_name = $2, description = NULLIF($3, ''), price = $4, weight = $5, unit = $6,
