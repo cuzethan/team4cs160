@@ -98,6 +98,7 @@ describe("auth API", () => {
     const html = await request(app).post("/api/auth/register").send({ ...customer, firstName: "<img src=x onerror=alert(1)>" });
     expect(html.status).toBe(400);
     expect(html.body.error).toMatch(/First name can only use letters/);
+    expect([...memory.users.values()].some((user) => user.firstName.includes("<img"))).toBe(false);
 
     const digits = await request(app).post("/api/auth/register").send({ ...customer, lastName: "Nguyen2" });
     expect(digits.status).toBe(400);
