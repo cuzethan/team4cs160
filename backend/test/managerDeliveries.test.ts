@@ -238,6 +238,96 @@ describe("manager deliveries API", () => {
     expect((await manager.get("/api/manager/deliveries")).body.deliveries).toEqual([]);
   });
 
+  describe("card refunds through Stripe", () => {
+    function refundApp(paymentReference: string | null, payments?: Parameters<typeof createApp>[0]["payments"]) {
+      const memory = createMemoryStore();
+      const cart = createMemoryCartStore([
+        { productId: APPLES, name: "Gala Apples", category: "Fruits", unit: "lb", price: 1.49, unitCost: 0.8, weightLbs: 1, quantityInStock: 2, active: true },
+      ]);
+      const delivery = createMemoryDeliveryStore(cart.products, [{
+        orderId: "order-paid",
+        customerName: "Lee Nguyen",
+        paymentStatus: "paid",
+        orderStatus: "placed",
+        activeDelivery: false,
+        items: [{ productId: APPLES, quantity: 3 }],
+        paymentReference,
+      }]);
+      const app = createApp({
+        store: memory.store,
+        cartStore: cart.cartStore,
+        orderStore: createMemoryOrderStore(cart).orderStore,
+        productStore: createMemoryProductStore(cart).productStore,
+        salesStore: { listSales: async () => [], listSalesAnalytics: async () => ({ profitBuckets: [], items: [], categories: [], deliveryFees: { collected: 0, ordersWithFee: 0 } }) },
+        deliveryStore: delivery.deliveryStore,
+        payments,
+        appUrl: "http://localhost:5173",
+        secureCookies: false,
+        checkDatabase: async () => {},
+      });
+      return { app, memory, cart, delivery };
+    }
+
+    function fakePayments(refund: (id: string, reason?: "unplaced-order" | "manager-refund") => Promise<void>) {
+      return {
+        create: async () => ({ clientSecret: "unused" }),
+        retrieveSucceeded: async () => null,
+        retrieveFailure: async () => null,
+        refund: vi.fn(refund),
+      };
+    }
+
+    it("refunds the customer's card in Stripe when a manager refunds the order", async () => {
+      const payments = fakePayments(async () => {});
+      const { app, memory, cart, delivery } = refundApp("pi_test_123", payments);
+      const manager = await managerAgent(app, memory);
+
+      const response = await manager.post("/api/manager/deliveries/order-paid/refund");
+
+      expect(response.status).toBe(200);
+      expect(payments.refund).toHaveBeenCalledWith("pi_test_123", "manager-refund");
+      expect(delivery.orders.get("order-paid")?.paymentStatus).toBe("refunded");
+      expect(cart.products.get(APPLES)?.quantityInStock).toBe(5);
+    });
+
+    it("leaves the order and stock unchanged when Stripe refuses the refund", async () => {
+      const payments = fakePayments(async () => { throw new Error("Card network unavailable."); });
+      const { app, memory, cart, delivery } = refundApp("pi_test_123", payments);
+      const manager = await managerAgent(app, memory);
+
+      const response = await manager.post("/api/manager/deliveries/order-paid/refund");
+
+      expect(response.status).toBe(502);
+      expect(response.body.error).toMatch(/Stripe could not refund this payment, so the order was not changed/);
+      expect(delivery.orders.get("order-paid")).toMatchObject({ paymentStatus: "paid", orderStatus: "placed" });
+      expect(cart.products.get(APPLES)?.quantityInStock).toBe(2);
+      expect(delivery.transactions).toEqual([]);
+    });
+
+    it("refuses a card refund when Stripe is not configured", async () => {
+      const { app, memory, delivery } = refundApp("pi_test_123");
+      const manager = await managerAgent(app, memory);
+
+      const response = await manager.post("/api/manager/deliveries/order-paid/refund");
+
+      expect(response.status).toBe(503);
+      expect(response.body.error).toMatch(/Card refunds are not configured/);
+      expect(delivery.orders.get("order-paid")?.paymentStatus).toBe("paid");
+    });
+
+    it("skips Stripe for demo payments that were never charged to a card", async () => {
+      const payments = fakePayments(async () => {});
+      const { app, memory, delivery } = refundApp("demo_4bc3a8ce", payments);
+      const manager = await managerAgent(app, memory);
+
+      const response = await manager.post("/api/manager/deliveries/order-paid/refund");
+
+      expect(response.status).toBe(200);
+      expect(payments.refund).not.toHaveBeenCalled();
+      expect(delivery.orders.get("order-paid")?.paymentStatus).toBe("refunded");
+    });
+  });
+
   it("blocks refunds once an order is on a robot run", async () => {
     const memory = createMemoryStore();
     const cart = createMemoryCartStore([

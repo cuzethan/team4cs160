@@ -44,7 +44,7 @@ function Hero({ threshold }: { threshold: number }) {
       <title>{`OFC HomePage`}</title>
         <div>
           {user ? (
-            <p className="mb-4 text-3xl font-extrabold text-accent">Hello, {user.firstName}! 👋</p>
+            <p className="mb-4 text-3xl font-extrabold text-accent [overflow-wrap:anywhere]">Hello, {user.firstName}! 👋</p>
           ) : !loading ? (
             <p className="mb-4 text-base text-white/70">
               You're not logged in.{" "}

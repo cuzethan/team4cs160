@@ -75,7 +75,7 @@ export function SiteHeader() {
           </Link>
           {/* A friendly greeting; hidden on small screens to leave room for the links. */}
           {user && (
-            <span className="hidden truncate text-base font-bold text-accent-ink lg:inline">
+            <span className="hidden max-w-[16rem] truncate text-base font-bold text-accent-ink lg:inline" title={user.firstName}>
               Hi, {user.firstName}!
             </span>
           )}

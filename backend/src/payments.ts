@@ -35,8 +35,9 @@ export type PaymentIntentCreator = {
   retrieveSucceeded(id: string): Promise<ConfirmedPayment | null>;
   // The latest declined attempt for this id; null when Stripe has none.
   retrieveFailure(id: string): Promise<FailedPaymentAttempt | null>;
-  // Gives back a charge whose order couldn't be saved. Safe to call twice for the same payment.
-  refund?(id: string): Promise<void>;
+  // Gives back a charge, either because its order couldn't be saved or because a manager refunded
+  // the order. Safe to call twice for the same payment: a payment already refunded counts as done.
+  refund?(id: string, reason?: "unplaced-order" | "manager-refund"): Promise<void>;
 };
 
 export class PaymentsNotConfiguredError extends Error {}
@@ -102,9 +103,15 @@ export function createStripePayments(secretKey: string | undefined, customers?: 
       }
     },
 
-    async refund(id) {
+    async refund(id, reason = "unplaced-order") {
       if (!stripe) throw new PaymentsNotConfiguredError("STRIPE_SECRET_KEY is not set.");
-      await stripe.refunds.create({ payment_intent: id }, { idempotencyKey: `unplaced-order-${id}` });
+      try {
+        await stripe.refunds.create({ payment_intent: id }, { idempotencyKey: `${reason}-${id}` });
+      } catch (error) {
+        // Already refunded in Stripe (for example from the Stripe dashboard): nothing left to give back.
+        if (error instanceof Stripe.errors.StripeInvalidRequestError && error.code === "charge_already_refunded") return;
+        throw error;
+      }
     },
 
     async retrieveFailure(id) {

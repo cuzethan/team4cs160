@@ -557,7 +557,7 @@ function CustomersPanel() {
                     <button
                       type="button"
                       onClick={() => setSelectedId(customer.id)}
-                      className="text-left hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink"
+                      className="max-w-[16rem] text-left [overflow-wrap:anywhere] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink"
                     >
                       {customer.firstName} {customer.lastName}
                     </button>
@@ -654,7 +654,7 @@ function CustomerDetailPanel({
 
       <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-extrabold text-ink">
+          <h2 className="text-2xl font-extrabold text-ink [overflow-wrap:anywhere]">
             {customer.firstName} {customer.lastName}
           </h2>
           <p className="mt-1 text-sm text-muted">{customer.email} · {customer.phone}</p>
@@ -855,7 +855,7 @@ function DeliveriesPanel() {
     setDispatchSummary("");
     try {
       await refundDeliveryOrder(orderId);
-      setDispatchSummary(`Order ${shortOrderId(orderId)} was refunded and restocked.`);
+      setDispatchSummary(`Order ${shortOrderId(orderId)} was refunded to the customer and restocked.`);
       setDeliveries(await fetchDeliveries());
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Unable to refund this order.");
@@ -906,7 +906,7 @@ function DeliveriesPanel() {
                   <th scope="row" className="px-5 py-4 font-mono text-sm text-ink" title={delivery.orderId}>
                     {shortOrderId(delivery.orderId)}
                   </th>
-                  <td className="px-5 py-4 font-semibold text-ink">{delivery.customerName}</td>
+                  <td className="max-w-[14rem] truncate px-5 py-4 font-semibold text-ink" title={delivery.customerName}>{delivery.customerName}</td>
                   <td className="px-5 py-4 text-sm whitespace-nowrap text-ink">
                     <span className="font-semibold">{formatWeight(delivery.totalWeight)}</span>
                     <span className="block text-xs text-muted">{delivery.itemCount} item{delivery.itemCount === 1 ? "" : "s"}</span>

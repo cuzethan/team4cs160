@@ -51,22 +51,22 @@ export function Register() {
           <div className="grid grid-cols-1">
             <div className="mb-4 flex flex-col">
               <label htmlFor="firstName" className="mb-2 text-[0.96rem] font-semibold text-ink">First Name <span className="text-red-700" aria-hidden="true">*</span></label>
-              <input id="firstName" name="firstName" className="box-border w-full rounded-[10px] border border-border bg-white px-[14px] py-3 text-base text-ink transition-[border-color,box-shadow] duration-200 ease-in-out focus:border-accent-ink focus:outline-none focus:ring-[3px] focus:ring-accent-ink/20" type="text" autoComplete="given-name" required />
+              <input id="firstName" name="firstName" className="box-border w-full rounded-[10px] border border-border bg-white px-[14px] py-3 text-base text-ink transition-[border-color,box-shadow] duration-200 ease-in-out focus:border-accent-ink focus:outline-none focus:ring-[3px] focus:ring-accent-ink/20" type="text" autoComplete="given-name" maxLength={50} required />
             </div>
 
             <div className="mb-4 flex flex-col">
               <label htmlFor="lastName" className="mb-2 text-[0.96rem] font-semibold text-ink">Last Name <span className="text-red-700" aria-hidden="true">*</span></label>
-              <input id="lastName" name="lastName" className="box-border w-full rounded-[10px] border border-border bg-white px-[14px] py-3 text-base text-ink transition-[border-color,box-shadow] duration-200 ease-in-out focus:border-accent-ink focus:outline-none focus:ring-[3px] focus:ring-accent-ink/20" type="text" autoComplete="family-name" required />
+              <input id="lastName" name="lastName" className="box-border w-full rounded-[10px] border border-border bg-white px-[14px] py-3 text-base text-ink transition-[border-color,box-shadow] duration-200 ease-in-out focus:border-accent-ink focus:outline-none focus:ring-[3px] focus:ring-accent-ink/20" type="text" autoComplete="family-name" maxLength={50} required />
             </div>
 
             <div className="mb-4 flex flex-col">
               <label htmlFor="phone" className="mb-2 text-[0.96rem] font-semibold text-ink">Phone Number <span className="text-red-700" aria-hidden="true">*</span></label>
-              <input id="phone" name="phone" className="box-border w-full rounded-[10px] border border-border bg-white px-[14px] py-3 text-base text-ink transition-[border-color,box-shadow] duration-200 ease-in-out focus:border-accent-ink focus:outline-none focus:ring-[3px] focus:ring-accent-ink/20" type="tel" placeholder="e.g. (123) 456-7890" autoComplete="tel" required />
+              <input id="phone" name="phone" className="box-border w-full rounded-[10px] border border-border bg-white px-[14px] py-3 text-base text-ink transition-[border-color,box-shadow] duration-200 ease-in-out focus:border-accent-ink focus:outline-none focus:ring-[3px] focus:ring-accent-ink/20" type="tel" placeholder="e.g. (408) 555-0100" autoComplete="tel" maxLength={20} required />
             </div>
 
             <div className="mb-4 flex flex-col">
               <label htmlFor="email" className="mb-2 text-[0.96rem] font-semibold text-ink">Email <span className="text-red-700" aria-hidden="true">*</span></label>
-              <input id="email" name="email" className="box-border w-full rounded-[10px] border border-border bg-white px-[14px] py-3 text-base text-ink transition-[border-color,box-shadow] duration-200 ease-in-out focus:border-accent-ink focus:outline-none focus:ring-[3px] focus:ring-accent-ink/20" type="email" autoComplete="email" required />
+              <input id="email" name="email" className="box-border w-full rounded-[10px] border border-border bg-white px-[14px] py-3 text-base text-ink transition-[border-color,box-shadow] duration-200 ease-in-out focus:border-accent-ink focus:outline-none focus:ring-[3px] focus:ring-accent-ink/20" type="email" autoComplete="email" maxLength={254} required />
             </div>
 
             <div className="mb-4 flex flex-col">
