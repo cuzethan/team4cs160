@@ -110,6 +110,20 @@ export async function ensureProductCostSchema(pool: pg.Pool) {
   `);
 }
 
+export async function ensureLoginLockoutSchema(pool: pg.Pool) {
+  await pool.query(`
+    ALTER TABLE users
+      ADD COLUMN IF NOT EXISTS failed_login_attempts INTEGER NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS login_locked BOOLEAN NOT NULL DEFAULT FALSE,
+      ADD COLUMN IF NOT EXISTS login_locked_until TIMESTAMPTZ
+  `);
+  await pool.query(`
+    UPDATE users
+    SET login_locked_until = now() + interval '24 hours'
+    WHERE login_locked = TRUE AND login_locked_until IS NULL
+  `);
+}
+
 export function createPgSettingsStore(pool: pg.Pool): SettingsStore {
   return {
     async get() {
@@ -162,11 +176,13 @@ export type User = {
   passwordHash: string;
   role: Role;
   accountStatus: "active" | "disabled";
+  failedLoginAttempts: number;
+  loginLockedUntil: Date | null;
   questionChoice: string;
   answerHash: string;
 };
 
-export type NewUser = Omit<User, "userId" | "accountStatus">;
+export type NewUser = Omit<User, "userId" | "accountStatus" | "failedLoginAttempts" | "loginLockedUntil">;
 
 export type CustomerRecord = {
   id: string;
@@ -188,6 +204,8 @@ export class EmailTakenError extends Error {
 // used by the server; tests swap in an in-memory one.
 export interface AuthStore {
   findUserByEmail(email: string): Promise<User | null>;
+  recordFailedLogin(userId: string): Promise<boolean>;
+  resetFailedLogins(userId: string): Promise<void>;
   listCustomers(): Promise<CustomerRecord[]>;
   findCustomer(customerId: string): Promise<CustomerRecord | null>;
   // Suspends or restores a customer. Returns null when the id is not a customer.
@@ -211,6 +229,7 @@ export interface AuthStore {
 const userColumns = `
   user_id AS "userId", first_name AS "firstName", last_name AS "lastName",
   email, phone, password_hash AS "passwordHash", role, account_status AS "accountStatus",
+  failed_login_attempts AS "failedLoginAttempts", login_locked_until AS "loginLockedUntil",
   question_choice AS "questionChoice", answer_hash AS "answerHash"
 `;
 
@@ -222,6 +241,35 @@ export function createPgStore(pool: pg.Pool): AuthStore {
         [email],
       );
       return rows[0] ?? null;
+    },
+
+    async recordFailedLogin(userId) {
+      const { rows } = await pool.query<{ loginLockedUntil: Date | null }>(
+        `UPDATE users
+         SET failed_login_attempts = failed_login_attempts + 1,
+             login_locked = failed_login_attempts + 1 >= 10,
+             login_locked_until = CASE
+               WHEN failed_login_attempts + 1 >= 10 THEN now() + interval '24 hours'
+               ELSE NULL
+             END,
+             updated_at = now()
+         WHERE user_id = $1 AND login_locked = FALSE
+         RETURNING login_locked_until AS "loginLockedUntil"`,
+        [userId],
+      );
+      const loginLockedUntil = rows[0]?.loginLockedUntil;
+      const loginLocked = loginLockedUntil !== null && loginLockedUntil !== undefined;
+      if (loginLocked || rows.length === 0) await pool.query("DELETE FROM sessions WHERE user_id = $1", [userId]);
+      return loginLocked || rows.length === 0;
+    },
+
+    async resetFailedLogins(userId) {
+      await pool.query(
+        `UPDATE users
+         SET failed_login_attempts = 0, login_locked = FALSE, login_locked_until = NULL, updated_at = now()
+         WHERE user_id = $1`,
+        [userId],
+      );
     },
 
     async listCustomers() {
@@ -280,7 +328,10 @@ export function createPgStore(pool: pg.Pool): AuthStore {
     },
 
     async updatePassword(userId, passwordHash) {
-      await pool.query("UPDATE users SET password_hash = $2 WHERE user_id = $1", [userId, passwordHash]);
+      await pool.query(
+        "UPDATE users SET password_hash = $2, updated_at = now() WHERE user_id = $1",
+        [userId, passwordHash],
+      );
     },
 
     async createSession(userId, tokenHash, expiresAt) {

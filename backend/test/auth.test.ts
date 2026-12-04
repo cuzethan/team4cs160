@@ -70,7 +70,8 @@ describe("auth API", () => {
       .send({ ...customer, securityQuestion: "What is your favorite color?" });
     expect(badQuestion.status).toBe(400);
 
-    await request(app).post("/api/auth/register").send(customer);
+    const agent = request.agent(app);
+    await agent.post("/api/auth/register").send(customer);
     const duplicate = await request(app)
       .post("/api/auth/register")
       .send({ ...customer, email: "lee@OFS.com" });
@@ -96,6 +97,53 @@ describe("auth API", () => {
       .send({ email: "nobody@ofs.com", password: "whatever1", role: "customer" });
     expect(unknown.status).toBe(401);
     expect(unknown.body.error).toBe(wrong.body.error);
+  });
+
+  it("locks an account for 24 hours after the tenth wrong password", async () => {
+    const agent = request.agent(app);
+    const registered = await agent.post("/api/auth/register").send(customer);
+
+    for (let attempt = 1; attempt < 10; attempt += 1) {
+      const wrong = await request(app)
+        .post("/api/auth/login")
+        .send({ email: customer.email, password: "wrongpass1", role: "customer" });
+      expect(wrong.status).toBe(401);
+    }
+
+    const tenthWrong = await request(app)
+      .post("/api/auth/login")
+      .send({ email: customer.email, password: "wrongpass1", role: "customer" });
+    expect(tenthWrong.status).toBe(423);
+    expect((await agent.get("/api/auth/me")).status).toBe(401);
+
+    const correctWhileLocked = await request(app)
+      .post("/api/auth/login")
+      .send({ email: customer.email, password: customer.password, role: "customer" });
+    expect(correctWhileLocked.status).toBe(423);
+
+    const verify = await request(app)
+      .post("/api/auth/recovery/verify")
+      .send({ email: customer.email, answer: customer.securityAnswer });
+    const reset = await request(app)
+      .post("/api/auth/recovery/reset")
+      .send({ resetToken: verify.body.resetToken, password: "newcarrots1" });
+    expect(reset.status).toBe(200);
+
+    const stillLocked = await request(app)
+      .post("/api/auth/login")
+      .send({ email: customer.email, password: "newcarrots1", role: "customer" });
+    expect(stillLocked.status).toBe(423);
+
+    const lockedUser = memory.users.get(registered.body.user.id)!;
+    const remainingLockMs = lockedUser.loginLockedUntil!.getTime() - Date.now();
+    expect(remainingLockMs).toBeGreaterThan(24 * 60 * 60 * 1000 - 1000);
+    expect(remainingLockMs).toBeLessThanOrEqual(24 * 60 * 60 * 1000);
+    lockedUser.loginLockedUntil = new Date(Date.now() - 1);
+
+    const unlocked = await request(app)
+      .post("/api/auth/login")
+      .send({ email: customer.email, password: "newcarrots1", role: "customer" });
+    expect(unlocked.status).toBe(200);
   });
 
   it("keeps customers and managers on their own login pages", async () => {

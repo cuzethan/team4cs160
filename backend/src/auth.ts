@@ -7,6 +7,7 @@ export const SESSION_COOKIE = "ofs_session";
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const RECOVERY_TTL_MS = 15 * 60 * 1000;
 const MIN_PASSWORD_LENGTH = 8;
+const LOGIN_LOCKOUT_MS = 24 * 60 * 60 * 1000;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Must match the CHECK on users.question_choice in db/init/001_init.sql.
@@ -84,7 +85,7 @@ export function handle(fn: (req: Request, res: Response) => Promise<unknown>) {
 export async function findCurrentUser(store: AuthStore, req: Request) {
   const token = req.cookies?.[SESSION_COOKIE];
   const user = typeof token === "string" ? await store.findSessionUser(hashToken(token)) : null;
-  return user && user.accountStatus === "active" ? user : null;
+  return user && user.accountStatus === "active" && !(user.loginLockedUntil && user.loginLockedUntil > new Date()) ? user : null;
 }
 
 export function createAuthRouter({ store, secureCookies, orderStore }: AuthOptions) {
@@ -169,9 +170,21 @@ export function createAuthRouter({ store, secureCookies, orderStore }: AuthOptio
     }
 
     const user = await store.findUserByEmail(email);
+    if (user?.loginLockedUntil && user.loginLockedUntil > new Date()) {
+      return res.status(423).json({ error: "This account is locked for 24 hours after 10 failed attempts. Try again later." });
+    }
+    if (user?.loginLockedUntil) {
+      await store.resetFailedLogins(user.userId);
+      user.failedLoginAttempts = 0;
+      user.loginLockedUntil = null;
+    }
     if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+      if (user && await store.recordFailedLogin(user.userId)) {
+        return res.status(423).json({ error: "This account is locked for 24 hours after 10 failed attempts. Try again later." });
+      }
       return res.status(401).json({ error: "Incorrect email or password." });
     }
+    await store.resetFailedLogins(user.userId);
     if (user.accountStatus !== "active") {
       return res.status(403).json({ error: "This account has been disabled." });
     }

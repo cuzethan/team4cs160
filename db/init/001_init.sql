@@ -15,6 +15,9 @@ CREATE TABLE IF NOT EXISTS users (
                     CHECK (role IN ('customer', 'admin')),
   account_status  text NOT NULL DEFAULT 'active'
                     CHECK (account_status IN ('active', 'disabled')),
+    failed_login_attempts integer NOT NULL DEFAULT 0,
+    login_locked    boolean NOT NULL DEFAULT false,
+    login_locked_until timestamptz,
   -- Security question for password recovery. The answer is stored as a bcrypt hash.
   question_choice text NOT NULL
                     CHECK (question_choice IN ('What was the name of your last pet?', 'Who was your favorite teacher?', 'What is your dream car?')),

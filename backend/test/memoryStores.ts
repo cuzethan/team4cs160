@@ -44,6 +44,23 @@ export function createMemoryStore() {
     async findUserByEmail(email) {
       return [...users.values()].find((u) => u.email.toLowerCase() === email.toLowerCase()) ?? null;
     },
+    async recordFailedLogin(userId) {
+      const user = users.get(userId);
+      if (!user || (user.loginLockedUntil && user.loginLockedUntil > new Date())) return true;
+      user.failedLoginAttempts += 1;
+      if (user.failedLoginAttempts >= 10) {
+        user.loginLockedUntil = new Date(Date.now() + 24 * 60 * 60 * 1000);
+        await store.deleteUserSessions(userId);
+        return true;
+      }
+      return false;
+    },
+    async resetFailedLogins(userId) {
+      const user = users.get(userId);
+      if (!user) return;
+      user.failedLoginAttempts = 0;
+      user.loginLockedUntil = null;
+    },
     async listCustomers() {
       return [...users.values()]
         .filter((user) => user.role === "customer")
@@ -78,7 +95,13 @@ export function createMemoryStore() {
     },
     async createUser(user) {
       if (await store.findUserByEmail(user.email)) throw new EmailTakenError();
-      const created: User = { ...user, userId: randomUUID(), accountStatus: "active" };
+      const created: User = {
+        ...user,
+        userId: randomUUID(),
+        accountStatus: "active",
+        failedLoginAttempts: 0,
+        loginLockedUntil: null,
+      };
       users.set(created.userId, created);
       return created;
     },
