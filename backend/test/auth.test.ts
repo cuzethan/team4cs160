@@ -108,6 +108,23 @@ describe("auth API", () => {
     expect(accented.status).toBe(201);
   });
 
+  it("answers a malformed JSON body with a short JSON error, not a stack trace", async () => {
+    const res = await request(app)
+      .post("/api/auth/login")
+      .set("Content-Type", "application/json")
+      .send("{bad");
+    expect(res.status).toBe(400);
+    expect(res.headers["content-type"]).toMatch(/application\/json/);
+    expect(res.body).toEqual({ error: "The request body is not valid JSON." });
+    expect(res.text).not.toMatch(/node_modules|body-parser|at /);
+  });
+
+  it("answers unknown API paths with JSON", async () => {
+    const res = await request(app).get("/api/does-not-exist");
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: "Not found." });
+  });
+
   it("logs in with the right password (any email case) and rejects the wrong one", async () => {
     await request(app).post("/api/auth/register").send(customer);
 
