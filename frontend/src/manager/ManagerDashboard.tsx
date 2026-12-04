@@ -855,7 +855,7 @@ function DeliveriesPanel() {
     setDispatchSummary("");
     try {
       await refundDeliveryOrder(orderId);
-      setDispatchSummary(`Order ${shortOrderId(orderId)} was refunded and restocked.`);
+      setDispatchSummary(`Order ${shortOrderId(orderId)} was refunded to the customer and restocked.`);
       setDeliveries(await fetchDeliveries());
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Unable to refund this order.");

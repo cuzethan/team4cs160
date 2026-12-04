@@ -74,7 +74,7 @@ export function createApp({ checkDatabase, cartStore, orderStore, productStore, 
   app.use("/api/manager/sales", createSalesRouter({ store: authOptions.store, salesStore }));
   app.use("/api/manager/reports", createReportsRouter({ store: authOptions.store, reportsStore }));
   app.use("/api/manager/inventory", createManagerInventoryRouter({ store: authOptions.store, productStore }));
-  app.use("/api/manager/deliveries", createManagerDeliveriesRouter({ store: authOptions.store, deliveryStore, settingsStore: settings }));
+  app.use("/api/manager/deliveries", createManagerDeliveriesRouter({ store: authOptions.store, deliveryStore, settingsStore: settings, payments: paymentIntents }));
 
   return app;
 }

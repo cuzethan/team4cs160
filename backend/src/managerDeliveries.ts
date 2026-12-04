@@ -1,15 +1,24 @@
 import express from "express";
 import { findCurrentUser, handle } from "./auth.js";
 import { dispatchPendingOrders } from "./batching.js";
+import { PaymentsNotConfiguredError, type PaymentIntentCreator } from "./payments.js";
 import type { AuthStore, DeliveryStore, SettingsStore } from "./store.js";
 
 export type ManagerDeliveriesOptions = {
   store: AuthStore;
   deliveryStore: DeliveryStore;
   settingsStore: SettingsStore;
+  /** Used to give a refunded order's money back to the customer's card. */
+  payments?: PaymentIntentCreator;
 };
 
-export function createManagerDeliveriesRouter({ store, deliveryStore, settingsStore }: ManagerDeliveriesOptions) {
+// Card payments are saved with their Stripe PaymentIntent id. Other references (such as the demo
+// data's "demo_…" payments) were never charged through Stripe, so there is no card to refund.
+function isStripePayment(reference: string | null): reference is string {
+  return typeof reference === "string" && reference.startsWith("pi_");
+}
+
+export function createManagerDeliveriesRouter({ store, deliveryStore, settingsStore, payments }: ManagerDeliveriesOptions) {
   const router = express.Router();
 
   router.get("/", handle(async (req, res) => {
@@ -149,7 +158,24 @@ export function createManagerDeliveriesRouter({ store, deliveryStore, settingsSt
     if (user.role !== "admin") return res.status(403).json({ error: "Manager access is required." });
     if (!deliveryStore.refundOrder) return res.status(501).json({ error: "Order refunds are not available." });
 
-    const result = await deliveryStore.refundOrder(user.userId, req.params.orderId);
+    let result;
+    try {
+      result = await deliveryStore.refundOrder(user.userId, req.params.orderId, async (reference) => {
+        if (!isStripePayment(reference)) return;
+        if (!payments?.refund) throw new PaymentsNotConfiguredError("STRIPE_SECRET_KEY is not set.");
+        await payments.refund(reference, "manager-refund");
+      });
+    } catch (error) {
+      if (error instanceof PaymentsNotConfiguredError) {
+        return res.status(503).json({
+          error: "Card refunds are not configured, so the order was not refunded. Add the Stripe keys and try again.",
+        });
+      }
+      const detail = error instanceof Error && error.message ? ` ${error.message}` : "";
+      return res.status(502).json({
+        error: `Stripe could not refund this payment, so the order was not changed.${detail}`,
+      });
+    }
     if (result === "not-found") return res.status(404).json({ error: "Order not found." });
     if (result === "already-refunded") {
       return res.status(409).json({ error: "This order was already refunded." });

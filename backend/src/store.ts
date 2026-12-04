@@ -651,8 +651,16 @@ export interface DeliveryStore {
   listRuns?(): Promise<DeliveryRun[]>;
   cancelDeliveryRun?(runId: string): Promise<CancelRunResult>;
   recallRobot?(robotId: string): Promise<RecallRobotResult>;
-  /** Refund a paid order that is not on an active robot run, and restock its items. */
-  refundOrder?(managerUserId: string, orderId: string): Promise<RefundResult>;
+  /**
+   * Refund a paid order that is not on an active robot run, restock its items and tell the customer.
+   * refundPayment is called with the order's payment reference just before the change is saved;
+   * if it throws, nothing is changed.
+   */
+  refundOrder?(
+    managerUserId: string,
+    orderId: string,
+    refundPayment?: (paymentReference: string | null) => Promise<void>,
+  ): Promise<RefundResult>;
   getCustomerTracking?(userId: string, orderId: string): Promise<DeliveryTracking | null>;
   confirmOrderReceived?(userId: string, orderId: string): Promise<ReceiptResult>;
   listNotifications?(userId: string): Promise<DeliveryNotification[]>;
@@ -1415,13 +1423,14 @@ export function createPgDeliveryStore(pool: pg.Pool): DeliveryStore {
       }
     },
 
-    async refundOrder(managerUserId, orderId) {
+    async refundOrder(managerUserId, orderId, refundPayment) {
       if (!UUID_PATTERN.test(orderId) || !UUID_PATTERN.test(managerUserId)) return "not-found";
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
-        const { rows: orders } = await client.query<{ paymentStatus: string; orderStatus: string }>(
-          `SELECT payment_status AS "paymentStatus", order_status AS "orderStatus"
+        const { rows: orders } = await client.query<{ paymentStatus: string; orderStatus: string; userId: string; grandTotal: number }>(
+          `SELECT payment_status AS "paymentStatus", order_status AS "orderStatus",
+                  user_id AS "userId", grand_total::float8 AS "grandTotal"
            FROM Orders WHERE order_id = $1 FOR UPDATE`,
           [orderId],
         );
@@ -1480,6 +1489,15 @@ export function createPgDeliveryStore(pool: pg.Pool): DeliveryStore {
           );
         }
 
+        const { rows: payments } = await client.query<{ reference: string | null }>(
+          `SELECT transaction_reference AS reference FROM Payment
+           WHERE order_id = $1 AND payment_status = 'paid'
+           ORDER BY processed_at DESC NULLS LAST
+           LIMIT 1`,
+          [orderId],
+        );
+        const paymentReference = payments[0]?.reference ?? null;
+
         await client.query(
           `UPDATE Orders
            SET payment_status = 'refunded', order_status = 'cancelled', updated_at = now()
@@ -1496,6 +1514,18 @@ export function createPgDeliveryStore(pool: pg.Pool): DeliveryStore {
            VALUES ($1, 'Orders', $2, $3)`,
           [managerUserId, orderId, `Refunded order and restocked ${items.length} line item(s)`],
         );
+        await client.query(
+          `INSERT INTO Notification (user_id, order_id, notification_type, message)
+           VALUES ($1, $2, 'order_refunded', $3)`,
+          [
+            order.userId,
+            orderId,
+            `Your order #${orderId.slice(0, 8).toUpperCase()} was cancelled and $${order.grandTotal.toFixed(2)} was refunded to your card.`,
+          ],
+        );
+
+        // Give the money back last, so a failed card refund leaves the order exactly as it was.
+        if (refundPayment) await refundPayment(paymentReference);
 
         await client.query("COMMIT");
         return "refunded";

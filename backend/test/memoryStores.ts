@@ -412,6 +412,8 @@ export type MemoryRefundableOrder = {
   /** Non-cancelled delivery means the order is on a robot run. */
   activeDelivery: boolean;
   items: { productId: string; quantity: number }[];
+  /** The saved payment reference, such as a Stripe PaymentIntent id. */
+  paymentReference?: string | null;
 };
 
 /** In-memory deliveries + refund/restock so API tests can assert stock returns. */
@@ -439,13 +441,16 @@ export function createMemoryDeliveryStore(
         }));
     },
 
-    async refundOrder(managerUserId, orderId): Promise<RefundResult> {
+    async refundOrder(managerUserId, orderId, refundPayment): Promise<RefundResult> {
       const order = orders.get(orderId);
       if (!order) return "not-found";
       if (order.paymentStatus === "refunded" || order.orderStatus === "cancelled") return "already-refunded";
       if (order.paymentStatus !== "paid") return "not-found";
       if (order.orderStatus === "completed") return "already-completed";
       if (order.activeDelivery) return "already-dispatched";
+
+      // Like the database store: if the card refund fails, nothing changes.
+      if (refundPayment) await refundPayment(order.paymentReference ?? null);
 
       for (const item of order.items) {
         const product = products.get(item.productId);
