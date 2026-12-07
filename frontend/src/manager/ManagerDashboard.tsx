@@ -965,6 +965,8 @@ function DeliveriesPanel() {
                           {refundingOrderId === delivery.orderId ? "Refunding…" : "Refund"}
                         </button>
                       </div>
+                    ) : isFinishedDelivery(delivery.deliveryProgress) ? (
+                      <span className="text-muted">—</span>
                     ) : (
                       <span className="text-sm text-muted">Cancel run to refund</span>
                     )}
