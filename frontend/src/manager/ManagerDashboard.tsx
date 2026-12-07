@@ -752,6 +752,14 @@ function canRefundDelivery(progress: string) {
   return progress.toLowerCase() === "awaiting dispatch";
 }
 
+function formatDeliveryArrival(delivery: Pick<ManagerDelivery, "deliveryProgress" | "eta" | "arrivedAt">) {
+  const delivered = delivery.deliveryProgress.toLowerCase() === "delivered";
+  if (delivered) {
+    return delivery.arrivedAt ? new Date(delivery.arrivedAt).toLocaleString() : "Time unavailable";
+  }
+  return delivery.eta ? new Date(delivery.eta).toLocaleString() : "Not scheduled";
+}
+
 function DeliveriesPanel() {
   const [deliveries, setDeliveries] = useState<ManagerDelivery[]>([]);
   const [loading, setLoading] = useState(true);
@@ -896,7 +904,7 @@ function DeliveriesPanel() {
                 <th scope="col" className="px-5 py-3 font-bold">Load</th>
                 <th scope="col" className="px-5 py-3 font-bold">Delivery progress</th>
                 <th scope="col" className="px-5 py-3 font-bold">Robot</th>
-                <th scope="col" className="px-5 py-3 font-bold">ETA</th>
+                <th scope="col" className="px-5 py-3 font-bold">Arrival</th>
                 <th scope="col" className="px-5 py-3 font-bold">Actions</th>
               </tr>
             </thead>
@@ -934,7 +942,7 @@ function DeliveriesPanel() {
                     )}
                   </td>
                   <td className="px-5 py-4 text-sm text-muted">
-                    {delivery.eta ? new Date(delivery.eta).toLocaleString() : "Not scheduled"}
+                    {formatDeliveryArrival(delivery)}
                   </td>
                   <td className="px-5 py-4">
                     {canRefundDelivery(delivery.deliveryProgress) ? (

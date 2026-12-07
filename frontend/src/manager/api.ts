@@ -74,6 +74,7 @@ export type ManagerDelivery = {
   customerName: string;
   deliveryProgress: string;
   eta: string | null;
+  arrivedAt: string | null;
   totalWeight: number;
   itemCount: number;
   addressLocated: boolean;

@@ -108,6 +108,7 @@ describe("manager deliveries API", () => {
       customerName: "Lee Nguyen",
       deliveryProgress: "Awaiting dispatch",
       eta: null,
+      arrivedAt: null,
       totalWeight: 3.5,
       itemCount: 4,
       addressLocated: false,
