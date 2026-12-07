@@ -23,6 +23,7 @@ describe("manager sales API client", () => {
         customerName: "Lee Nguyen",
         deliveryProgress: "Awaiting dispatch",
         eta: null,
+        arrivedAt: null,
       }];
       const fetchMock = vi.fn().mockResolvedValue(
         new Response(JSON.stringify({ deliveries }), { status: 200 }),

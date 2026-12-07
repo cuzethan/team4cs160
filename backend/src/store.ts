@@ -497,6 +497,7 @@ export type ManagerDelivery = {
   customerName: string;
   deliveryProgress: string;
   eta: Date | null;
+  arrivedAt: Date | null;
   totalWeight: number;
   itemCount: number;
   // Whether the delivery address has map coordinates; dispatch can't route it without them.
@@ -1169,6 +1170,7 @@ export function createPgDeliveryStore(pool: pg.Pool): DeliveryStore {
                 concat_ws(' ', u.first_name, u.last_name) AS "customerName",
                 COALESCE(d.delivery_status, 'Awaiting dispatch') AS "deliveryProgress",
                 d.estimated_delivery_time AS eta,
+                d.arrived_at AS "arrivedAt",
                 o.total_weight::float8 AS "totalWeight",
                 (SELECT COALESCE(sum(quantity), 0)::int FROM OrderItem WHERE order_id = o.order_id) AS "itemCount",
                 (a.latitude IS NOT NULL AND a.longitude IS NOT NULL) AS "addressLocated",
@@ -1178,7 +1180,8 @@ export function createPgDeliveryStore(pool: pg.Pool): DeliveryStore {
          JOIN Users u ON u.user_id = o.user_id
          LEFT JOIN Address a ON a.address_id = o.address_id
          LEFT JOIN LATERAL (
-           SELECT dl.delivery_status, dl.estimated_delivery_time, dl.stop_number, r.robot_name
+           SELECT dl.delivery_status, dl.estimated_delivery_time, dl.stop_number, r.robot_name,
+                  COALESCE(dl.arrival_time, dl.actual_delivery_time) AS arrived_at
            FROM Delivery dl
            LEFT JOIN DeliveryRun dr ON dr.run_id = dl.run_id
            LEFT JOIN Robot r ON r.robot_id = dr.robot_id

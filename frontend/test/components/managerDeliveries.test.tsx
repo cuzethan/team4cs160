@@ -7,11 +7,15 @@ import { fakeServer, manager, renderPage } from "./helpers";
 
 const waiting = {
   orderId: "aaaaaaaa-0000-4000-8000-000000000001", customerName: "Lee Nguyen", deliveryProgress: "Awaiting dispatch",
-  eta: null, totalWeight: 12.5, itemCount: 4, addressLocated: false, robotName: null, stopNumber: null,
+  eta: null, arrivedAt: null, totalWeight: 12.5, itemCount: 4, addressLocated: false, robotName: null, stopNumber: null,
 };
 const onTheWay = {
   orderId: "bbbbbbbb-0000-4000-8000-000000000002", customerName: "Mei Tanaka", deliveryProgress: "in_transit",
-  eta: "2026-11-23T12:00:00Z", totalWeight: 3, itemCount: 1, addressLocated: true, robotName: "Rover 2", stopNumber: 3,
+  eta: "2026-11-23T12:00:00Z", arrivedAt: null, totalWeight: 3, itemCount: 1, addressLocated: true, robotName: "Rover 2", stopNumber: 3,
+};
+const delivered = {
+  orderId: "cccccccc-0000-4000-8000-000000000003", customerName: "Sam Patel", deliveryProgress: "delivered",
+  eta: "2026-11-23T12:00:00Z", arrivedAt: "2026-11-23T11:42:00Z", totalWeight: 5, itemCount: 2, addressLocated: true, robotName: "Rover 1", stopNumber: 1,
 };
 
 describe("delivery tab", () => {
@@ -32,6 +36,21 @@ describe("delivery tab", () => {
     const waitingRow = screen.getByText("Lee Nguyen").closest("tr")!;
     expect(within(waitingRow).getByText("12.5 lb")).toBeInTheDocument();
     expect(within(waitingRow).getByRole("note")).toHaveTextContent("Address not on the map yet");
+  });
+
+  it("shows actual arrival time for delivered orders instead of the estimate", async () => {
+    fakeServer({
+      "GET /api/auth/me": () => ({ body: { user: manager } }),
+      "GET /api/manager/deliveries": () => ({ body: { deliveries: [onTheWay, delivered] } }),
+    });
+    renderPage(<ManagerDashboard />, "/manager-dashboard?tab=delivery");
+
+    const deliveredRow = (await screen.findByText("Sam Patel")).closest("tr")!;
+    expect(within(deliveredRow).getByText(new Date(delivered.arrivedAt).toLocaleString())).toBeInTheDocument();
+    expect(within(deliveredRow).queryByText(new Date(delivered.eta).toLocaleString())).not.toBeInTheDocument();
+
+    const enRouteRow = screen.getByText("Mei Tanaka").closest("tr")!;
+    expect(within(enRouteRow).getByText(new Date(onTheWay.eta).toLocaleString())).toBeInTheDocument();
   });
 
   it("says why dispatch left an order behind", async () => {
