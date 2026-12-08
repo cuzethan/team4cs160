@@ -2,6 +2,7 @@ import express from "express";
 import { findCurrentUser, handle } from "./auth.js";
 import type { AuthStore, SettingsStore } from "./store.js";
 import { configureRobotBaseLocation } from "./robotBase.js";
+import { MAX_DELIVERY_FEE } from "./pricing.js";
 
 export function createSettingsRouter(store: AuthStore, settingsStore: SettingsStore) {
   const router = express.Router();
@@ -15,8 +16,8 @@ export function createSettingsRouter(store: AuthStore, settingsStore: SettingsSt
     if (user.role !== "admin") return res.status(403).json({ error: "Manager access is required." });
 
     const { deliveryFee, freeDeliveryWeightThreshold, deliveryRadiusMiles } = req.body ?? {};
-    if (typeof deliveryFee !== "number" || !Number.isFinite(deliveryFee) || deliveryFee < 0) {
-      return res.status(400).json({ error: "Delivery fee must be a nonnegative number." });
+    if (typeof deliveryFee !== "number" || !Number.isFinite(deliveryFee) || deliveryFee < 0 || deliveryFee > MAX_DELIVERY_FEE) {
+      return res.status(400).json({ error: `Delivery fee must be between $0 and $${MAX_DELIVERY_FEE.toFixed(2)}.` });
     }
     if (typeof freeDeliveryWeightThreshold !== "number" || !Number.isFinite(freeDeliveryWeightThreshold) || freeDeliveryWeightThreshold <= 0) {
       return res.status(400).json({ error: "Free-delivery weight threshold must be greater than zero." });

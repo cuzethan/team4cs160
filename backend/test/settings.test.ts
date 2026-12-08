@@ -40,6 +40,10 @@ describe("global delivery settings", () => {
     const manager = request.agent(app);
     await manager.post("/api/auth/login").send({ email: "manager@example.com", password: "manager123", role: "manager" });
     expect((await manager.put("/api/settings").send({ deliveryFee: -1, freeDeliveryWeightThreshold: 15, deliveryRadiusMiles: 25 })).status).toBe(400);
+    const hugeFee = await manager.put("/api/settings").send({ deliveryFee: 1100010001000, freeDeliveryWeightThreshold: 15, deliveryRadiusMiles: 25 });
+    expect(hugeFee.status).toBe(400);
+    expect(hugeFee.body.error).toBe("Delivery fee must be between $0 and $1000.00.");
+    expect((await manager.get("/api/settings")).body.deliveryFee).toBe(10);
     expect((await manager.put("/api/settings").send({ deliveryFee: 3.5, freeDeliveryWeightThreshold: 0, deliveryRadiusMiles: 25 })).status).toBe(400);
     expect((await manager.put("/api/settings").send({ deliveryFee: 3.5, freeDeliveryWeightThreshold: 15, deliveryRadiusMiles: 0 })).status).toBe(400);
     expect((await manager.put("/api/settings").send({ deliveryFee: 3.5, freeDeliveryWeightThreshold: 15, deliveryRadiusMiles: 25 })).body).toEqual({ deliveryFee: 3.5, freeDeliveryWeightThreshold: 15, deliveryRadiusMiles: 25 });
