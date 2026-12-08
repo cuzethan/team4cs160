@@ -639,7 +639,7 @@ export class DeliveryAssignmentError extends Error {
 }
 
 const MAX_DELIVERY_RUN_ORDERS = 10;
-const MAX_DELIVERY_RUN_WEIGHT_LBS = 200;
+export const MAX_DELIVERY_RUN_WEIGHT_LBS = 200;
 
 function distanceMetersBetween(first: [number, number], second: [number, number]) {
   const earthRadiusMeters = 6_371_000;

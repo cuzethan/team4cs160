@@ -3,10 +3,9 @@ import { geocodeAddress, type GeocodedLocation } from "./geocoder.js";
 import { distanceInMiles } from "./deliveryArea.js";
 import { getRobotBaseLocation, type RobotBaseLocation } from "./robotBase.js";
 import { DEFAULT_DELIVERY_SETTINGS } from "./pricing.js";
-import type { DeliveryStore, DeliveryRobot, UnassignedPaidOrder } from "./store.js";
+import { MAX_DELIVERY_RUN_WEIGHT_LBS, type DeliveryStore, type DeliveryRobot, type UnassignedPaidOrder } from "./store.js";
 
 const MAX_ORDERS_PER_RUN = 10;
-const MAX_WEIGHT_PER_RUN_LBS = 200;
 
 export type DispatchResult = {
   runs: { runId: string; robotId: string; orderIds: string[]; routeSource: "valhalla" | "approximate" }[];
@@ -24,7 +23,7 @@ function hasCoordinates(order: UnassignedPaidOrder): order is UnassignedPaidOrde
 function runCapacity(robot: DeliveryRobot) {
   return {
     orders: Math.min(robot.maximumOrders, MAX_ORDERS_PER_RUN),
-    weight: Math.min(robot.maximumWeight, MAX_WEIGHT_PER_RUN_LBS),
+    weight: Math.min(robot.maximumWeight, MAX_DELIVERY_RUN_WEIGHT_LBS),
   };
 }
 
@@ -65,7 +64,7 @@ export async function dispatchPendingOrders(
   const deliveryRadiusMiles = options.deliveryRadiusMiles ?? DEFAULT_DELIVERY_SETTINGS.deliveryRadiusMiles;
 
   for (const order of orders) {
-    if (order.totalWeight > MAX_WEIGHT_PER_RUN_LBS) {
+    if (order.totalWeight > MAX_DELIVERY_RUN_WEIGHT_LBS) {
       overCapacityOrderIds.push(order.orderId);
       continue;
     }

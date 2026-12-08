@@ -8,9 +8,9 @@ import { createMemoryCartStore, createMemoryOrderStore, createMemoryProductStore
 const APPLES = "00000000-0000-4000-8000-000000000001";
 const address = { street: "1 Washington Sq", city: "San Jose", state: "CA", zipCode: "95192" };
 
-function setup(overrides: Partial<AppOptions> = {}, applePrice = 1.49) {
+function setup(overrides: Partial<AppOptions> = {}, applePrice = 1.49, appleWeight = 1) {
   const cart = createMemoryCartStore([
-    { productId: APPLES, name: "Gala Apples", category: "Fruits", unit: "lb", price: applePrice, unitCost: 0.8, weightLbs: 1, quantityInStock: 5, active: true },
+    { productId: APPLES, name: "Gala Apples", category: "Fruits", unit: "lb", price: applePrice, unitCost: 0.8, weightLbs: appleWeight, quantityInStock: 5, active: true },
   ]);
   const payments: PaymentIntentCreator = {
     create: async () => ({ clientSecret: "secret", customerSessionClientSecret: "session" }),
@@ -192,6 +192,42 @@ describe("checking a delivery address", () => {
 });
 
 describe("paying at checkout", () => {
+  it("blocks an order over 200 lb before creating a payment intent", async () => {
+    const create = vi.fn(async () => ({ clientSecret: "secret" }));
+    const payments: PaymentIntentCreator = {
+      create,
+      retrieveSucceeded: async () => null,
+      retrieveFailure: async () => null,
+    };
+    const { agent } = await shopper(setup({ payments }, 5, 201));
+    await agent.post("/api/cart/items").send({ productId: APPLES, quantity: 1 });
+
+    const response = await agent.post("/api/orders/payment-intent");
+
+    expect(response.status).toBe(409);
+    expect(response.body.error).toBe("Orders must weigh 200 lb or less. Remove some items to continue.");
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("refunds a charged payment if the cart becomes overweight before placement", async () => {
+    const refund = vi.fn(async () => {});
+    const { agent, userId } = await shopper(setup({
+      payments: {
+        create: async () => ({ clientSecret: "secret" }),
+        retrieveSucceeded: async (id) => ({ id, amountCents: 1500, userId }),
+        retrieveFailure: async () => null,
+        refund,
+      },
+    }, 5, 201));
+    await agent.post("/api/cart/items").send({ productId: APPLES, quantity: 1 });
+
+    const response = await agent.post("/api/orders").send({ address, paymentIntentId: "pi_overweight" });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error).toMatch(/Orders must weigh 200 lb or less/);
+    expect(refund).toHaveBeenCalledWith("pi_overweight");
+  });
+
   it("explains the minimum order amount before creating a payment intent", async () => {
     const create = vi.fn(async () => ({ clientSecret: "secret" }));
     const payments: PaymentIntentCreator = {

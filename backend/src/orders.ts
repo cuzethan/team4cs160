@@ -5,7 +5,7 @@ import { PaymentsNotConfiguredError, type PaymentIntentCreator } from "./payment
 import { distanceInMiles, estimateDeliveryMinutes } from "./deliveryArea.js";
 import { geocodeAddress, matchesTypedAddress, stateCode, suggestAddresses, type AddressSuggestion, type GeocodedLocation } from "./geocoder.js";
 import type { ReportsStore } from "./reports.js";
-import { CheckoutError, PaymentAlreadyUsedError, type AuthStore, type DeliveryStore, type OrderStore, type SettingsStore } from "./store.js";
+import { CheckoutError, MAX_DELIVERY_RUN_WEIGHT_LBS, PaymentAlreadyUsedError, type AuthStore, type DeliveryStore, type OrderStore, type SettingsStore } from "./store.js";
 
 export type OrderOptions = {
   store: AuthStore;
@@ -21,6 +21,7 @@ export type OrderOptions = {
 const ZIP_PATTERN = /^\d{5}(-\d{4})?$/;
 const MIN_ORDER_CENTS = 50;
 const MIN_ORDER_ERROR = "Minimum order is $0.50.";
+const OVERWEIGHT_ORDER_ERROR = `Orders must weigh ${MAX_DELIVERY_RUN_WEIGHT_LBS} lb or less. Remove some items to continue.`;
 type DeliveryAddress = { street: string; city: string; state: string; zipCode: string };
 
 function text(value: unknown) {
@@ -128,6 +129,9 @@ export function createOrderRouter({ store, orderStore, deliveryStore, settingsSt
 
     try {
       const quote = await orderStore.quoteOrder(user.userId);
+      if (quote.totalWeight > MAX_DELIVERY_RUN_WEIGHT_LBS) {
+        return res.status(409).json({ error: OVERWEIGHT_ORDER_ERROR });
+      }
       if (Math.round(quote.grandTotal * 100) < MIN_ORDER_CENTS) {
         return res.status(409).json({ error: MIN_ORDER_ERROR });
       }
@@ -224,6 +228,10 @@ export function createOrderRouter({ store, orderStore, deliveryStore, settingsSt
             : `${reason} Your card was charged; please contact us for a refund instead of paying again.`,
         });
       };
+
+      if (quote.totalWeight > MAX_DELIVERY_RUN_WEIGHT_LBS) {
+        return refundWith(409, OVERWEIGHT_ORDER_ERROR);
+      }
 
       if (Math.round(quote.grandTotal * 100) < MIN_ORDER_CENTS) {
         return refundWith(409, MIN_ORDER_ERROR);
