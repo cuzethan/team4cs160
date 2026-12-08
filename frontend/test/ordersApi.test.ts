@@ -6,7 +6,10 @@ const record = {
   orderId: "11111111-2222-4333-8444-555555555555",
   createdAt: "2026-10-13T08:00:00.000Z",
   orderStatus: "placed",
+  subtotal: 2.98,
+  deliveryFee: 0,
   grandTotal: 2.98,
+  totalWeight: 2,
   items: [
     { orderItemId: "item-1", productId: "p-1", productName: "Gala Apples", quantity: 2, priceAtPurchase: 1.49, weightAtPurchase: 1 },
   ],
@@ -29,7 +32,7 @@ describe("orders api client", () => {
     const fetchMock = mockFetch(201, { order: record });
 
     const order = await placeOrder(address, "pi_test");
-    expect(order).toMatchObject({ id: record.orderId, date: record.createdAt, status: "placed", grandTotal: 2.98 });
+    expect(order).toMatchObject({ id: record.orderId, date: record.createdAt, status: "placed", subtotal: 2.98, deliveryFee: 0, grandTotal: 2.98, totalWeight: 2 });
     expect(order.items[0]).toMatchObject({ productName: "Gala Apples", quantity: 2, price_at_purchase: 1.49 });
 
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];

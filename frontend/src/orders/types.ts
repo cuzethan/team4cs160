@@ -12,7 +12,10 @@ export type CustomerOrder = {
   id: string;
   date: string;
   items: OrderItem[];
+  subtotal: number;
+  deliveryFee: number;
   grandTotal: number;
+  totalWeight: number;
   status: string;
   deliveryStatus: string | null;
 };

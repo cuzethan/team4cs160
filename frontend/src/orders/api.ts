@@ -36,7 +36,10 @@ type OrderRecord = {
   orderId: string;
   createdAt: string;
   orderStatus: string;
+  subtotal: number;
+  deliveryFee: number;
   grandTotal: number;
+  totalWeight: number;
   items: {
     orderItemId: string;
     productId: string;
@@ -53,7 +56,10 @@ function toCustomerOrder(record: OrderRecord): CustomerOrder {
     date: record.createdAt,
     status: record.orderStatus,
     deliveryStatus: null,
+    subtotal: record.subtotal,
+    deliveryFee: record.deliveryFee,
     grandTotal: record.grandTotal,
+    totalWeight: record.totalWeight,
     items: record.items.map((item) => ({
       order_item_id: item.orderItemId,
       order_id: record.orderId,

@@ -28,6 +28,25 @@ export function OrderDetails({ order }: OrderDetailsProps) {
           </li>
         ))}
       </ul>
+
+      <dl className="mt-4 grid gap-2 border-t border-border pt-4 text-sm sm:max-w-sm">
+        <div className="flex justify-between gap-4">
+          <dt className="text-muted">Subtotal</dt>
+          <dd className="font-semibold text-ink">${order.subtotal.toFixed(2)}</dd>
+        </div>
+        <div className="flex justify-between gap-4">
+          <dt className="text-muted">Delivery fee</dt>
+          <dd className="font-semibold text-ink">{order.deliveryFee === 0 ? "Free" : `$${order.deliveryFee.toFixed(2)}`}</dd>
+        </div>
+        <div className="flex justify-between gap-4">
+          <dt className="text-muted">Total weight</dt>
+          <dd className="font-semibold text-ink">{order.totalWeight.toFixed(1)} lb</dd>
+        </div>
+        <div className="flex justify-between gap-4 border-t border-border pt-2 font-extrabold text-ink">
+          <dt>Grand total</dt>
+          <dd>${order.grandTotal.toFixed(2)}</dd>
+        </div>
+      </dl>
     </section>
   );
 }
