@@ -425,7 +425,7 @@ export type OrderGroup = "pending" | "out_for_delivery" | "completed" | "cancell
 export function orderGroup(order: Pick<ManagerOrder, "orderStatus" | "paymentStatus">): OrderGroup {
   if (order.paymentStatus === "refunded") return "refunded";
   if (order.orderStatus === "cancelled") return "cancelled";
-  if (order.orderStatus === "completed") return "completed";
+  if (order.orderStatus === "completed" || order.orderStatus === "delivered") return "completed";
   if (order.orderStatus === "out_for_delivery") return "out_for_delivery";
   return "pending";
 }

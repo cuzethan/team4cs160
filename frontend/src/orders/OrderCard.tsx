@@ -70,7 +70,7 @@ export function OrderCard({
         </div>
       </div>
 
-      {(order.status === "out_for_delivery" || order.deliveryStatus === "delivered" || onBuyAgain) && (
+      {(order.status === "out_for_delivery" || order.status === "delivered" || order.deliveryStatus === "delivered" || onBuyAgain) && (
         <div className="flex flex-wrap justify-end gap-3 border-t border-border px-5 py-4 sm:px-6">
           {onBuyAgain && order.items.length > 0 && (
             <button
@@ -82,7 +82,7 @@ export function OrderCard({
               {buyAgainPending ? "Adding…" : "Buy again"}
             </button>
           )}
-          {order.status === "out_for_delivery" && (
+          {(order.status === "out_for_delivery" || order.status === "delivered") && (
             <button
               type="button"
               onClick={handleTrackClick}

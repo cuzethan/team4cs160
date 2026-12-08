@@ -24,6 +24,7 @@ describe("manager orders", () => {
   it("puts each order under one status filter, with refunds ahead of cancellations", () => {
     expect(orderGroup({ orderStatus: "placed", paymentStatus: "paid" })).toBe("pending");
     expect(orderGroup({ orderStatus: "out_for_delivery", paymentStatus: "paid" })).toBe("out_for_delivery");
+    expect(orderGroup({ orderStatus: "delivered", paymentStatus: "paid" })).toBe("completed");
     expect(orderGroup({ orderStatus: "completed", paymentStatus: "paid" })).toBe("completed");
     expect(orderGroup({ orderStatus: "cancelled", paymentStatus: "paid" })).toBe("cancelled");
     expect(orderGroup({ orderStatus: "cancelled", paymentStatus: "refunded" })).toBe("refunded");

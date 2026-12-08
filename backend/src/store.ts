@@ -90,6 +90,20 @@ export async function ensureDeliveryTrackingSchema(pool: pg.Pool) {
   `, [base.latitude, base.longitude]);
 }
 
+// Keep the order-level status in sync with deliveries that were already marked
+// delivered before this repair (including persistent demo databases).
+export async function ensureOrderDeliveryStatusSchema(pool: pg.Pool) {
+  await pool.query(`
+    UPDATE Orders o
+    SET order_status = 'delivered', updated_at = now()
+    WHERE o.order_status = 'out_for_delivery'
+      AND EXISTS (
+        SELECT 1 FROM Delivery d
+        WHERE d.order_id = o.order_id AND d.delivery_status = 'delivered'
+      )
+  `);
+}
+
 export async function ensureProductCostSchema(pool: pg.Pool) {
   await pool.query(`
     ALTER TABLE Product
@@ -1843,6 +1857,13 @@ export function createPgDeliveryStore(pool: pg.Pool): DeliveryStore {
              RETURNING d.order_id AS "orderId", o.user_id AS "userId"`,
             [tick.runId, tick.arrivedStopNumbers, tick.occurredAt],
           );
+          if (arrived.length > 0) {
+            await client.query(
+              `UPDATE Orders SET order_status = 'delivered', updated_at = $2
+               WHERE order_id = ANY($1) AND order_status = 'out_for_delivery'`,
+              [arrived.map(({ orderId }) => orderId), tick.occurredAt],
+            );
+          }
           for (const delivery of arrived) {
             await client.query(
               `INSERT INTO Notification (user_id, order_id, notification_type, message)

@@ -29,7 +29,7 @@ export function CustomerOrderHistoryPage() {
     try {
       const fetchedOrders = await fetchMyOrdersRequest();
       const trackedOrders = await Promise.all(fetchedOrders.map(async (order) => {
-        if (order.status !== "out_for_delivery") return order;
+        if (order.status !== "out_for_delivery" && order.status !== "delivered") return order;
         try {
           const tracking = await fetchOrderTracking(order.id);
           return { ...order, deliveryStatus: tracking.deliveryStatus };

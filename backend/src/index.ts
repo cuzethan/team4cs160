@@ -2,7 +2,7 @@ import pg from "pg";
 import { createApp } from "./app.js";
 import { createStripePayments } from "./payments.js";
 import { startDeliverySimulator } from "./robotSimulator.js";
-import { createPgCartStore, createPgDeliveryStore, createPgOrderStore, createPgProductStore, createPgSalesStore, createPgSettingsStore, createPgStore, createPgStripeCustomerStore, ensureDeliveryTrackingSchema, ensureStripeCustomerSchema, ensureGlobalSettingsSchema, ensureInventoryManagementSchema, ensureLoginLockoutSchema, ensureProductCostSchema } from "./store.js";
+import { createPgCartStore, createPgDeliveryStore, createPgOrderStore, createPgProductStore, createPgSalesStore, createPgSettingsStore, createPgStore, createPgStripeCustomerStore, ensureDeliveryTrackingSchema, ensureOrderDeliveryStatusSchema, ensureStripeCustomerSchema, ensureGlobalSettingsSchema, ensureInventoryManagementSchema, ensureLoginLockoutSchema, ensureProductCostSchema } from "./store.js";
 import { configureRobotBaseLocation } from "./robotBase.js";
 import { createPgReportsStore, ensureFailedPaymentSchema } from "./reports.js";
 
@@ -16,6 +16,7 @@ const settingsStore = createPgSettingsStore(pool);
 configureRobotBaseLocation(await settingsStore.getRobotBase());
 await ensureInventoryManagementSchema(pool);
 await ensureDeliveryTrackingSchema(pool);
+await ensureOrderDeliveryStatusSchema(pool);
 await ensureProductCostSchema(pool);
 await ensureLoginLockoutSchema(pool);
 await ensureFailedPaymentSchema(pool);
