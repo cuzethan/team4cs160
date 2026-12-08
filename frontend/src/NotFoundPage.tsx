@@ -1,8 +1,33 @@
+import { useEffect } from "react";
 import { Link } from "react-router-dom";
+import polarBear from "./assets/ofs-polar-bear.jpg";
 import { SiteHeader } from "./components/SiteHeader";
 
-// Shown for any address the app doesn't have, instead of a blank page.
 export function NotFoundPage() {
+  useEffect(() => {
+    const existingFavicon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    const originalHref = existingFavicon?.getAttribute("href") ?? null;
+    const originalType = existingFavicon?.getAttribute("type") ?? null;
+    const favicon = existingFavicon ?? document.createElement("link");
+
+    favicon.rel = "icon";
+    favicon.type = "image/jpeg";
+    favicon.href = polarBear;
+    if (!existingFavicon) document.head.appendChild(favicon);
+
+    return () => {
+      if (!existingFavicon) {
+        favicon.remove();
+        return;
+      }
+
+      if (originalHref === null) favicon.removeAttribute("href");
+      else favicon.setAttribute("href", originalHref);
+      if (originalType === null) favicon.removeAttribute("type");
+      else favicon.setAttribute("type", originalType);
+    };
+  }, []);
+
   return (
     <div className="min-h-screen bg-canvas">
       <title>{`OFS – Page not found`}</title>
