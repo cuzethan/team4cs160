@@ -350,7 +350,7 @@ function SettingsPanel() {
       <>
       <form onSubmit={submit} className="max-w-xl space-y-5 rounded-2xl border border-border bg-white p-6 shadow-[0_3px_12px_rgba(0,0,0,0.06)]">
         <label className="block text-sm font-semibold text-ink">Delivery fee ($)
-          <input aria-label="Delivery fee" type="number" min="0" step="0.01" required value={settings.deliveryFee} onChange={(e) => setSettings({ ...settings, deliveryFee: Number(e.target.value) })} className="mt-1 w-full rounded-xl border border-border px-4 py-3 outline-none focus:border-accent-ink" />
+          <input aria-label="Delivery fee" type="number" max="1000" min="0" step="0.01" required value={settings.deliveryFee} onChange={(e) => setSettings({ ...settings, deliveryFee: Number(e.target.value) })} className="mt-1 w-full rounded-xl border border-border px-4 py-3 outline-none focus:border-accent-ink" />
         </label>
         <label className="block text-sm font-semibold text-ink">Free-delivery threshold (lb)
           <input aria-label="Free-delivery weight threshold" type="number" min="0.01" step="0.01" required value={settings.freeDeliveryWeightThreshold} onChange={(e) => setSettings({ ...settings, freeDeliveryWeightThreshold: Number(e.target.value) })} className="mt-1 w-full rounded-xl border border-border px-4 py-3 outline-none focus:border-accent-ink" />
