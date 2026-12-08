@@ -53,6 +53,23 @@ describe("delivery tab", () => {
     expect(within(enRouteRow).getByText(new Date(onTheWay.eta).toLocaleString())).toBeInTheDocument();
   });
 
+  it("hides Cancel run to refund on delivered orders", async () => {
+    fakeServer({
+      "GET /api/auth/me": () => ({ body: { user: manager } }),
+      "GET /api/manager/deliveries": () => ({ body: { deliveries: [waiting, onTheWay, delivered] } }),
+    });
+    renderPage(<ManagerDashboard />, "/manager-dashboard?tab=delivery");
+
+    const deliveredRow = (await screen.findByText("Sam Patel")).closest("tr")!;
+    expect(within(deliveredRow).queryByText("Cancel run to refund")).not.toBeInTheDocument();
+
+    const enRouteRow = screen.getByText("Mei Tanaka").closest("tr")!;
+    expect(within(enRouteRow).getByText("Cancel run to refund")).toBeInTheDocument();
+
+    const waitingRow = screen.getByText("Lee Nguyen").closest("tr")!;
+    expect(within(waitingRow).getByRole("button", { name: "Refund" })).toBeInTheDocument();
+  });
+
   it("says why dispatch left an order behind", async () => {
     fakeServer({
       "GET /api/auth/me": () => ({ body: { user: manager } }),
