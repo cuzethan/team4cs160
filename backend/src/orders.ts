@@ -70,6 +70,9 @@ export function createOrderRouter({ store, orderStore, deliveryStore, settingsSt
     if (!location) {
       return { ok: false as const, status: 400 as const, error: "We couldn't locate this delivery address. Please check the address and try again." };
     }
+    if (location.foundCity && location.foundCity.trim().toLowerCase() !== address.city.trim().toLowerCase()) {
+      return { ok: false as const, status: 400 as const, error: `This address is in ${location.foundCity}, not ${address.city}. Please check the city.` };
+    }
     if (location.foundState && location.foundState !== address.state) {
       return { ok: false as const, status: 400 as const, error: `This address is in ${location.foundState}, not ${address.state}. Please check the state.` };
     }

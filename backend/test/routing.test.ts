@@ -133,7 +133,7 @@ describe("address lookup", () => {
 
     const location = await geocodeAddress({ street: "1 Washington Sq", city: "San Jose", state: "CA", zipCode: "95192" }, "http://photon");
 
-    expect(location).toEqual({ latitude: 37.33, longitude: -121.88, foundZipCode: "95192" });
+    expect(location).toEqual({ latitude: 37.33, longitude: -121.88, foundCity: "San Jose", foundZipCode: "95192" });
     const url = new URL(String(fetchMock.mock.calls[0][0]));
     expect(url.searchParams.get("q")).toBe("1 Washington Square, San Jose, CA 95192");
     expect(url.searchParams.get("lat")).toBe("37.3382");
@@ -153,7 +153,7 @@ describe("address lookup", () => {
   it("accepts a street-only match, an apartment number and a different street type spelling", async () => {
     const storyRoad = { geometry: { coordinates: [-121.86, 37.33] }, properties: { osm_key: "highway", name: "Story Road", city: "San Jose", postcode: "95116" } };
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ features: [storyRoad] })));
-    await expect(geocodeAddress({ street: "174 Story Rd. Apt 4", city: "San Jose", state: "CA", zipCode: "95112" }, "http://photon")).resolves.toEqual({ latitude: 37.33, longitude: -121.86 });
+    await expect(geocodeAddress({ street: "174 Story Rd. Apt 4", city: "San Jose", state: "CA", zipCode: "95112" }, "http://photon")).resolves.toEqual({ latitude: 37.33, longitude: -121.86, foundCity: "San Jose" });
   });
 
   it("returns nothing when the address isn't found", async () => {

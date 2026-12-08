@@ -1,9 +1,9 @@
 import type { UnassignedPaidOrder } from "./store.js";
 import { getRobotBaseLocation } from "./robotBase.js";
 
-// foundState and foundZipCode are what the map has for that exact house, when it knows them, so a
-// mistyped state or ZIP code can be caught.
-export type GeocodedLocation = { latitude: number; longitude: number; foundState?: string; foundZipCode?: string };
+// foundCity, foundState and foundZipCode are what the map has for that exact house, when it knows
+// them, so a mismatched address can be caught.
+export type GeocodedLocation = { latitude: number; longitude: number; foundCity?: string; foundState?: string; foundZipCode?: string };
 
 type PhotonResponse = {
   features?: { geometry?: { coordinates?: [number, number] }; properties?: Record<string, string | undefined> }[];
@@ -91,10 +91,11 @@ async function geocodeWithPhoton(
     if (!coordinates || coordinates.length !== 2 || !coordinates.every(Number.isFinite)) continue;
     const place = feature.properties ?? {};
     if (!isTypedAddress(place, address)) continue;
+    const foundCity = place.city?.trim() || undefined;
     const foundState = stateCode(place.state ?? "") ?? undefined;
     // A street's ZIP code is only one of the ZIP codes it runs through, so only trust a house's.
     const foundZipCode = place.housenumber && /^\d{5}/.test(place.postcode ?? "") ? place.postcode!.slice(0, 5) : undefined;
-    return { longitude: coordinates[0], latitude: coordinates[1], foundState, foundZipCode };
+    return { longitude: coordinates[0], latitude: coordinates[1], foundCity, foundState, foundZipCode };
   }
   return null;
 }
@@ -123,7 +124,7 @@ function isTypedAddress(place: Record<string, string | undefined>, address: { st
 }
 
 type CensusResponse = {
-  result?: { addressMatches?: { coordinates?: { x?: number; y?: number }; addressComponents?: { zip?: string; state?: string } }[] };
+  result?: { addressMatches?: { coordinates?: { x?: number; y?: number }; addressComponents?: { city?: string; zip?: string; state?: string } }[] };
 };
 
 async function geocodeWithCensus(
@@ -142,8 +143,9 @@ async function geocodeWithCensus(
   const { x, y } = match?.coordinates ?? {};
   if (typeof x !== "number" || typeof y !== "number" || !Number.isFinite(x) || !Number.isFinite(y)) return null;
   const foundState = stateCode(match?.addressComponents?.state ?? "") ?? undefined;
+  const foundCity = match?.addressComponents?.city?.trim() || undefined;
   const foundZipCode = /^\d{5}$/.test(match?.addressComponents?.zip ?? "") ? match!.addressComponents!.zip : undefined;
-  return { longitude: x, latitude: y, foundState, foundZipCode };
+  return { longitude: x, latitude: y, foundCity, foundState, foundZipCode };
 }
 
 export type AddressSuggestion = { label: string; street: string; city: string; state: string; zipCode: string };

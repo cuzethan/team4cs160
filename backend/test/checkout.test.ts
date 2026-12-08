@@ -148,6 +148,18 @@ describe("checking a delivery address", () => {
     expect((await agent.post("/api/orders/validate-address").send({ address: { ...address, zipCode: "95192-0001" } })).status).toBe(200);
   });
 
+  it("rejects a city that does not match the address found", async () => {
+    const found = { latitude: 37.3352, longitude: -121.8811, foundCity: "San Jose", foundState: "CA", foundZipCode: "95113" };
+    const { agent } = await shopper(setup({ geocodeDeliveryAddress: async () => found }));
+
+    const response = await agent.post("/api/orders/validate-address").send({
+      address: { street: "150 South 1st Street", city: "Oakland", state: "CA", zipCode: "95113" },
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe("This address is in San Jose, not Oakland. Please check the city.");
+  });
+
   it("refuses fields too long to save", async () => {
     const { agent } = await shopper(setup());
     const res = await agent.post("/api/orders/validate-address").send({ address: { ...address, city: "x".repeat(101) } });
