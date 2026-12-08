@@ -146,7 +146,7 @@ export function createOrderRouter({ store, orderStore, deliveryStore, settingsSt
     } catch (error) {
       if (error instanceof CheckoutError) return res.status(409).json({ error: error.message });
       if (error instanceof PaymentsNotConfiguredError) {
-        return res.status(500).json({ error: "Card payments are not configured." });
+        return res.status(503).json({ error: "Card payments are not configured." });
       }
       throw error;
     }
@@ -178,7 +178,7 @@ export function createOrderRouter({ store, orderStore, deliveryStore, settingsSt
       res.status(204).end();
     } catch (error) {
       if (error instanceof PaymentsNotConfiguredError) {
-        return res.status(500).json({ error: "Card payments are not configured." });
+        return res.status(503).json({ error: "Card payments are not configured." });
       }
       throw error;
     }
@@ -264,7 +264,7 @@ export function createOrderRouter({ store, orderStore, deliveryStore, settingsSt
     } catch (error) {
       if (error instanceof CheckoutError) return res.status(409).json({ error: error.message });
       if (error instanceof PaymentsNotConfiguredError) {
-        return res.status(500).json({ error: "Card payments are not configured." });
+        return res.status(503).json({ error: "Card payments are not configured." });
       }
       throw error;
     }

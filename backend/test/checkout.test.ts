@@ -269,15 +269,16 @@ describe("paying at checkout", () => {
     await agent.post("/api/cart/items").send({ productId: APPLES, quantity: 1 });
 
     const intent = await agent.post("/api/orders/payment-intent");
-    expect(intent.status).toBe(500);
+    expect(intent.status).toBe(503);
     expect(intent.body.error).toBe("Card payments are not configured.");
 
     const order = await agent.post("/api/orders").send({ address, paymentIntentId: "pi_1" });
-    expect(order.status).toBe(500);
+    expect(order.status).toBe(503);
     expect(order.body.error).toBe("Card payments are not configured.");
 
     const failed = await agent.post("/api/orders/payment-failed").send({ paymentIntentId: "pi_1" });
-    expect(failed.status).toBe(500);
+    expect(failed.status).toBe(503);
+    expect(failed.body.error).toBe("Card payments are not configured.");
   });
 
   it("turns unexpected payment errors into a server error", async () => {
